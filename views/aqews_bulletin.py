@@ -97,16 +97,14 @@ def bulletin_html(b: dict) -> str:
 
 @st.dialog("AQEWS bulletin", width="large")
 def bulletin_dialog(b):
+    if not (b.get("paragraphs") or b.get("days")):
+        st.info("The AQEWS bulletin has not been downloaded yet.")
+        return
     st.markdown(f"<div class='aqb-title'>{escape(b.get('title', ''))}</div>", unsafe_allow_html=True)
     st.markdown(bulletin_html(b), unsafe_allow_html=True)
 
 
 def render_bulletin_button():
     b = load_bulletin()
-    if not (b.get("paragraphs") or b.get("days")):
-        return
-    day = date.fromisoformat(b["date"]) if b.get("date") else None
-    label = f"AQEWS bulletin{f' · {day.day} {day:%b}' if day else ''}"
-    with st.container(key="aqews-bulletin-open"):
-        if st.button(label, key="open_aqews_bulletin", icon=":material/description:", type="primary"):
-            bulletin_dialog(b)
+    if st.button("Bulletin", key="open_aqews_bulletin", icon=":material/description:"):
+        bulletin_dialog(b)

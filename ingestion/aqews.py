@@ -15,7 +15,10 @@ Writes:
   ventilation_index_forecast.csv  date, mixing_depth, ventilation_index
   AQI_forecast_category.csv       date, category
   aqews_bulletin_days.csv         the bulletin's day cards in full (sky, temps, wind, MD, VI)
-  aqews_source_apportionment.json DSS source shares of Delhi's daily-mean PM2.5
+  aqews_source_apportionment.json DSS source shares of Delhi's daily-mean PM2.5 (latest day)
+  aqews_rtsa.json                 RTSA - Delhi source-type shares of PM2.5, every date AQEWS shows
+  aqews_dss_archive.json          DSS shares by date: every day this script has seen, never overwritten
+  aqews_rtsa_archive.json         RTSA shares by date, likewise
   aqews_station_aqi.json          the home page's "Live station AQI" ticker (hourly CPCB station AQI)
 
 The home page was redesigned around 7 Nov 2026: the prose bulletin
@@ -40,13 +43,14 @@ PARENT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PARENT_DIR))
 from config.settings import (
     AQEWS_10DAY_URL, AQEWS_AQI_CSV, AQEWS_BULLETIN_JSON, AQEWS_CATEGORY_CSV, AQEWS_HOME_URL,
-    AQEWS_BULLETIN_DAYS_CSV, AQEWS_PM10_CSV, AQEWS_PM25_CSV, AQEWS_SOURCES_JSON, AQEWS_STATIONS_JSON,
+    AQEWS_BULLETIN_DAYS_CSV, AQEWS_DSS_ARCHIVE_JSON, AQEWS_PM10_CSV, AQEWS_PM25_CSV, AQEWS_RTSA_ARCHIVE_JSON,
+    AQEWS_RTSA_JSON, AQEWS_SOURCES_JSON, AQEWS_STATIONS_JSON,
     HTTP_HEADERS, IST,
     VENTILATION_CSV,
 )
 from config.logging_config import get_logger
 from ingestion.cpcb_common import AQI_BINS, AQI_LABELS
-from ingestion.json_store import write_json_atomic
+from ingestion.json_store import read_json, write_json_atomic
 
 logger = get_logger(__name__)
 
@@ -312,6 +316,84 @@ def extract_source_apportionment(html: str, ref=None) -> dict:
     }
 
 
+# ---------------------------------- real-time source apportionment (RTSA) --
+RTSA_VAR_RE = re.compile(r"var\s+rtData\s*=\s*")
+
+
+def extract_rtsa(html: str) -> dict:
+    """RTSA - Delhi from the home page's source apportionment card. The page
+    builds its pie in JavaScript from an inline JSON array (`var rtData = [...]`),
+    one entry per date with source-type shares, their standard deviations and a
+    sulphate/nitrate/ammonia breakdown of the secondary inorganic share. The
+    date tabs mark a day still in progress with "*" (the page's note says
+    "Only from 1 AM to 9 AM"); those days are flagged `partial`."""
+    m = RTSA_VAR_RE.search(html)
+    if m is None:
+        raise ValueError("AQEWS RTSA data (var rtData) not found")
+    try:
+        raw, _ = json.JSONDecoder().raw_decode(html, m.end())
+    except json.JSONDecodeError as e:
+        raise ValueError(f"AQEWS RTSA data is not valid JSON: {e}") from e
+    if not raw:
+        raise ValueError("AQEWS RTSA data is empty")
+
+    soup = BeautifulSoup(html, "html.parser")
+    starred = set()
+    for btn in soup.select("#ewsRtDates .ews-rt-date"):
+        if btn.get_text(strip=True).endswith("*") and str(btn.get("data-i", "")).isdigit():
+            starred.add(int(btn["data-i"]))
+    note_el = soup.select_one(".ews-rt-note")
+    note = re.sub(r"^\*\s*", "", note_el.get_text(" ", strip=True)) if note_el else None
+
+    days = []
+    for i, d in enumerate(raw):
+        sources = [{"source": it["name"], "percent": float(it["y"]),
+                    "sd": float(it["sd"]) if it.get("sd") is not None else None,
+                    "colour": it.get("color")}
+                   for it in d.get("items") or [] if it.get("name") and it.get("y") is not None]
+        if not (d.get("key") and sources):
+            continue
+        days.append({
+            "date": d["key"],
+            "partial": i in starred,
+            "partial_note": note if i in starred else None,
+            "total": d.get("total"),   # as given by AQEWS; unit not stated on the page
+            "sources": sorted(sources, key=lambda r: -r["percent"]),
+            "secondary_inorganic": [{"component": c["name"], "percent": float(c["y"]),
+                                     "sd": float(c["sd"]) if c.get("sd") is not None else None}
+                                    for c in d.get("sub") or [] if c.get("name") and c.get("y") is not None],
+        })
+    if not days:
+        raise ValueError("AQEWS RTSA data has no usable dates")
+    days.sort(key=lambda r: r["date"])
+    return {
+        "model": "AQEWS Real-Time Source Apportionment (RTSA), Delhi",
+        "latest_date": days[-1]["date"],
+        "days": days,
+        "source_url": AQEWS_HOME_URL,
+        "fetched_at": datetime.now(IST).isoformat(timespec="minutes"),
+    }
+
+
+# ------------------------------------------- date-keyed history of both SAs --
+def archive_by_date(path, records: dict) -> dict:
+    """Merges {date: record} into the JSON archive at `path`, so a day's
+    estimate is kept after AQEWS moves on. A later fetch of the same day
+    replaces the earlier one (AQEWS may revise it, and a partial RTSA day
+    fills in), except that a complete day is never replaced by a partial one."""
+    archive = read_json(path)
+    for day, rec in records.items():
+        if not day:
+            continue
+        old = archive.get(day)
+        if old and not old.get("partial") and rec.get("partial"):
+            continue
+        archive[day] = rec
+    archive = dict(sorted(archive.items()))
+    write_json_atomic(path, archive, indent=2, ensure_ascii=False)
+    return archive
+
+
 # ------------------------------------------- live station AQI ticker (CPCB) --
 def extract_station_aqi(html: str) -> dict:
     """The home page's "Live station AQI" ticker (section.ews-cpcb-ticker):
@@ -415,8 +497,18 @@ def run() -> dict:
             sa = extract_source_apportionment(home)
             write_json_atomic(AQEWS_SOURCES_JSON, sa, indent=2, ensure_ascii=False)
             result["source_apportionment_date"] = sa["date"]
+            archive_by_date(AQEWS_DSS_ARCHIVE_JSON, {sa["date"]: sa})
         except Exception as e:
             logger.warning("AQEWS source apportionment not saved: %s", e)
+        try:
+            rt = extract_rtsa(home)
+            write_json_atomic(AQEWS_RTSA_JSON, rt, indent=2, ensure_ascii=False)
+            result["rtsa_latest_date"] = rt["latest_date"]
+            archive_by_date(AQEWS_RTSA_ARCHIVE_JSON, {
+                d["date"]: {**d, "model": rt["model"], "source_url": rt["source_url"], "fetched_at": rt["fetched_at"]}
+                for d in rt["days"]})
+        except Exception as e:
+            logger.warning("AQEWS RTSA source apportionment not saved: %s", e)
         try:
             st_aqi = extract_station_aqi(home)
             write_json_atomic(AQEWS_STATIONS_JSON, st_aqi, indent=2, ensure_ascii=False)

@@ -3548,20 +3548,6 @@ iframe:hover {
 
 
 /* ----- AQEWS bulletin dialog (views/aqews_bulletin.py) ----- */
-.st-key-aqews-bulletin-open { margin: 0 0 0.6rem; }
-.st-key-open_aqews_bulletin button {
-  border-color: var(--sky-900) !important; background: var(--sky-900) !important; color: #fff !important;
-}
-.st-key-open_aqews_bulletin button:hover { border-color: #072c59 !important; background: #072c59 !important; }
-/* AQEWS Forecast: bulletin + AQI categories buttons side by side */
-.st-key-fc-actions { margin: 0 0 0.6rem; flex-wrap: wrap; justify-content: flex-start !important; }
-.st-key-fc-actions > * { flex: 0 0 auto !important; width: auto !important; }
-.st-key-fc-actions .st-key-aqews-bulletin-open { margin: 0; width: auto !important; }
-.st-key-open_aqi_categories button {
-  border: 1px solid var(--sky-900) !important; background: #ffffff !important; color: var(--sky-900) !important;
-}
-.st-key-open_aqi_categories button p, .st-key-open_aqi_categories button [data-testid="stIconMaterial"] { color: var(--sky-900) !important; }
-.st-key-open_aqi_categories button:hover { background: var(--sky-50, #eef5fd) !important; }
 /* day cards inside the Daily AQI forecast card */
 .st-key-fc-chart-card .fc-cals { margin: 0.7rem 0 0.2rem; }
 .aqb-title { margin: -0.4rem 0 0.8rem; color: var(--text-secondary); font-size: 0.9rem; font-weight: 650; }
@@ -3978,8 +3964,6 @@ button[data-variant="segmented_control"]:focus-visible {
 .st-key-pol-strip-pm, .st-key-pol-strip-aqi { margin-bottom: 0.6rem; }
 .st-key-pol_tracker { margin-bottom: 0.2rem; }
 
-/* AQEWS page: action buttons wrap neatly */
-.st-key-fc-actions button { white-space: nowrap; }
 
 /* Source apportionment pop-up: legend in two columns, Delhi vs outside */
 .sa-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.2rem; margin: 0.2rem 0 0.6rem; }
@@ -4060,10 +4044,6 @@ button[data-variant="segmented_control"]:focus-visible {
   .sa-legend { grid-template-columns: 1fr; }
   .stn-card { flex-basis: 150px; }
 
-  /* AQEWS buttons: two per row instead of a ragged single column */
-  .st-key-fc-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.4rem !important; }
-  .st-key-fc-actions > * { width: 100% !important; }
-  .st-key-fc-actions button { width: 100%; white-space: normal; min-height: 2.6rem; font-size: 0.8rem; }
 
   /* Key insights: let the longer "· Forecast · 19 Nov" labels wrap */
   .ins-label { white-space: normal; line-height: 1.3; }
@@ -4084,4 +4064,61 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 @media (max-width: 768px) {
   [data-testid="stElementContainer"]:has(.wx-info) { overflow: visible !important; height: auto !important; }
+}
+
+
+/* ==========================================================================
+   AQEWS page (Dec 2026): "From the AQEWS portal" section with four pop-up
+   buttons in one colour, the RTSA - Delhi pop-up, and the AQI categories
+   legend at the top left of the Daily AQI forecast card.
+   ========================================================================== */
+.st-key-fc-portal {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 0.7rem 0.9rem 0.85rem; margin: 0 0 0.9rem; gap: 0.6rem !important;
+}
+.fc-portal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.fc-portal-head > span {
+  color: var(--text-secondary); font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.fc-portal-head .portal-link { margin: 0; padding: 0.25rem 0.75rem; font-size: 0.82rem; }
+/* Streamlit pulls markdown up by -1rem; once the heading wraps (phones) the link ran into the buttons */
+[data-testid="stMarkdownContainer"]:has(> .fc-portal-head) { margin-bottom: 0 !important; }
+.st-key-fc-actions { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem !important; }
+.st-key-fc-actions > * { width: 100% !important; min-width: 0; }
+.st-key-fc-actions button {
+  width: 100%; min-height: 2.8rem; white-space: normal; line-height: 1.25;
+  border: 1px solid var(--sky-900) !important; background: var(--sky-900) !important; color: #fff !important;
+}
+.st-key-fc-actions button p,
+.st-key-fc-actions button [data-testid="stIconMaterial"] { color: #fff !important; }
+.st-key-fc-actions button:hover { border-color: #072c59 !important; background: #072c59 !important; }
+.st-key-fc-actions button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* AQI categories legend button: small outlined pill at the card's top left */
+.st-key-open_aqi_categories { margin-bottom: -0.35rem; }
+.st-key-open_aqi_categories button {
+  min-height: 0; padding: 0.2rem 0.7rem 0.2rem 0.55rem !important; border-radius: 999px;
+  border: 1px solid var(--border) !important; background: var(--surface) !important;
+}
+.st-key-open_aqi_categories button p { color: var(--sky-900) !important; font-size: 0.82rem; font-weight: 650; }
+.st-key-open_aqi_categories button [data-testid="stIconMaterial"] { color: var(--sky-900) !important; font-size: 1.05rem; }
+.st-key-open_aqi_categories button:hover { background: var(--sky-100) !important; }
+
+/* RTSA pop-up legend: one column, long source names with their detail below */
+.rt-legend { grid-template-columns: 1fr; }
+.rt-legend .sa-legend-row span small { display: block; color: var(--text-secondary); font-size: 0.72rem; line-height: 1.3; }
+.rt-legend .sa-legend-row b { white-space: nowrap; }
+.rt-legend .sa-legend-row b small { color: var(--text-secondary); font-weight: 600; }
+.rt-legend .rt-sub { padding-left: 1.6rem; font-size: 0.78rem; color: var(--text-secondary); }
+.st-key-rtsa_day { margin-bottom: -0.3rem; }
+
+@media (max-width: 900px) {
+  .st-key-fc-actions { grid-template-columns: 1fr 1fr; gap: 0.4rem !important; }
+}
+@media (max-width: 768px) {
+  .st-key-fc-portal { padding: 0.6rem 0.65rem 0.7rem; }
+  .st-key-fc-actions button { min-height: 2.9rem; font-size: 0.8rem; padding-left: 0.45rem !important; padding-right: 0.45rem !important; }
+  .st-key-fc-actions button p { font-size: 0.8rem !important; }
+  [data-testid="stElementContainer"]:has(.fc-portal-head),
+  [data-testid="stElementContainer"]:has(.rt-legend) { overflow: visible !important; height: auto !important; }
 }

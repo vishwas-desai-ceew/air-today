@@ -125,14 +125,13 @@ def render_source_apportionment(compact=False):
                 unsafe_allow_html=True)
 
 
-@st.dialog("Where Delhi's PM2.5 comes from", width="large")
+@st.dialog("Where Delhi's PM2.5 comes from (DSS)", width="large")
 def source_dialog(compact=False):
     render_source_apportionment(compact)
 
 
 def render_source_button(compact=False):
-    sa = data.aqews_sources()
-    if not sa.get("sources"):
-        return
-    if st.button("Source apportionment", key="open_aqews_sources", icon=":material/donut_large:"):
+    # Always shown, so the four AQEWS portal buttons keep their grid; the
+    # dialog says so when nothing has been downloaded yet
+    if st.button("Source apportionment (DSS)", key="open_aqews_sources", icon=":material/donut_large:"):
         source_dialog(compact)

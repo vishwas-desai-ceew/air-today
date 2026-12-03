@@ -32,6 +32,11 @@ AQEWS_CATEGORY_CSV = DATA_DIR / "AQI_forecast_category.csv"
 VENTILATION_CSV = DATA_DIR / "ventilation_index_forecast.csv"
 AQEWS_BULLETIN_DAYS_CSV = DATA_DIR / "aqews_bulletin_days.csv"  # day cards: sky, temps, wind, MD, VI
 AQEWS_SOURCES_JSON = DATA_DIR / "aqews_source_apportionment.json"  # DSS shares of Delhi PM2.5
+AQEWS_RTSA_JSON = DATA_DIR / "aqews_rtsa.json"  # RTSA Delhi: source-type shares, every date AQEWS shows
+# Day-by-day history of both source apportionments, keyed by date. The files
+# above hold only the latest run; these keep every day ingestion/aqews.py has seen.
+AQEWS_DSS_ARCHIVE_JSON = DATA_DIR / "aqews_dss_archive.json"
+AQEWS_RTSA_ARCHIVE_JSON = DATA_DIR / "aqews_rtsa_archive.json"
 AQEWS_STATIONS_JSON = DATA_DIR / "aqews_station_aqi.json"  # AQEWS "Live station AQI" ticker (CPCB stations)
 # Paddy residue burning events from the ICAR-IARI CREAMS daily bulletin (ingestion/creams.py).
 CREAMS_FIRES_CSV = DATA_DIR / "creams_fires.csv"  # date, state, events (every season 2020 onwards)
