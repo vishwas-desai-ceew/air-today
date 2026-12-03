@@ -147,15 +147,15 @@ Each entry lists what the page shows, the files it reads, the sources it credits
 ### 3.3 AQEWS (`/forecast`, `page_forecast`)
 
 - **Shows:**
-  - A link to the AQEWS portal.
-  - **AQEWS bulletin** (navy button): a dialog with the day cards, showing date, category, sky, max/min temperature, wind, mixing depth, ventilation index and the dispersion flag.
-  - **Source apportionment**: a dialog with the AQEWS DSS shares of Delhi's daily-mean PM2.5 as a donut chart (Delhi sources in blues, outside Delhi in ambers; the 9 largest named sources, the rest grouped on their side of the split) and a two-column legend. Code: `views/source_apportionment.py`. Sources starting with "Delhi" count as local.
+  - A **From the AQEWS portal** box with a link to the portal and four pop-up buttons, all navy, four across on desktop and two by two on phones:
+  - **Bulletin**: a dialog with the day cards, showing date, category, sky, max/min temperature, wind, mixing depth, ventilation index and the dispersion flag.
+  - **Source apportionment (DSS)**: a dialog with the AQEWS DSS shares of Delhi's daily-mean PM2.5 as a donut chart (Delhi sources in blues, outside Delhi in ambers; the 9 largest named sources, the rest grouped on their side of the split) and a two-column legend. Code: `views/source_apportionment.py`. Sources starting with "Delhi" count as local.
+  - **Source apportionment (RTSA Delhi)**: a dialog with AQEWS's real-time source apportionment of Delhi's PM2.5 by source type (vehicles, biomass burning, secondary organic/inorganic, ...), as a donut chart in AQEWS's own colours with ± standard deviations and the sulphate/nitrate/ammonia split of the secondary inorganic share. Date pills cover the last 7 days (the dates on AQEWS plus the archive); the default is the latest complete day, and a day in progress is marked "*". Code: `views/rtsa.py`.
   - **Live station AQI**: a dialog with the AQEWS home page's "Live station AQI" ticker (hourly AQI at each CPCB station in Delhi) as a swipeable carousel, with category counts and a sort switch. Fetched live and cached 30 minutes (`data.aqews_stations`), falling back to the cron snapshot `aqews_station_aqi.json`. Code: `views/station_aqi.py`.
-  - **What the AQI categories mean** (white button): a dialog with CPCB Table 3.12.
   - An AQI / PM2.5 / PM10 switch:
-    - **AQI:** the Daily AQI forecast card, with the day cards above a line chart over the CPCB bands.
+    - **AQI:** the Daily AQI forecast card, with an **AQI categories** legend button (info icon, top left; opens CPCB Table 3.12) and the day cards above a line chart over the CPCB bands.
     - **PM2.5 / PM10:** 2-hourly concentration charts with a summary box.
-- **Reads:** `AQEWS_AQI_forecast.csv`, `AQEWS_PM25_forecast.csv`, `AQEWS_PM10_forecast.csv`, `aqews_bulletin.json`, `aqews_source_apportionment.json`, `aqews_station_aqi.json` (fallback; live fetch first).
+- **Reads:** `AQEWS_AQI_forecast.csv`, `AQEWS_PM25_forecast.csv`, `AQEWS_PM10_forecast.csv`, `aqews_bulletin.json`, `aqews_source_apportionment.json`, `aqews_rtsa.json`, `aqews_rtsa_archive.json`, `aqews_station_aqi.json` (fallback; live fetch first).
 - **Assumptions:**
   - The daily AQI is computed by `ingestion/aqews.save_aqi_to_csv` from AQEWS's hourly sub-indices. Steps:
     1. Shift the hourly timestamps by 8 hours, to line up with CPCB's 4 PM-to-4 PM bulletin day.
@@ -307,7 +307,7 @@ Paddy residue burning events from the ICAR-IARI CREAMS daily bulletin (replaced 
 | # | Step | Code | Writes |
 |---|---|---|---|
 | 1 | `weather` | `weather.run()` | `meteo_api_hourly.csv` |
-| 2 | `aqews` | `aqews.run()` | `AQEWS_{AQI,PM25,PM10}_forecast.csv`, `ventilation_index_forecast.csv`, `AQI_forecast_category.csv`, `aqews_bulletin.json`, `aqews_bulletin_days.csv`, `aqews_source_apportionment.json`, `aqews_station_aqi.json` |
+| 2 | `aqews` | `aqews.run()` | `AQEWS_{AQI,PM25,PM10}_forecast.csv`, `ventilation_index_forecast.csv`, `AQI_forecast_category.csv`, `aqews_bulletin.json`, `aqews_bulletin_days.csv`, `aqews_source_apportionment.json`, `aqews_rtsa.json`, `aqews_dss_archive.json`, `aqews_rtsa_archive.json`, `aqews_station_aqi.json` |
 | 3 | `cpcb` | `cpcb.run()` | `delhi_aqi_cpcb.csv` |
 | 4 | `imd` | `download_imd_bulletin.download_pdf()` | `imd_bulletin_today.pdf` |
 | 5 | `creams` | `creams.run()` | `creams_fires.csv`, `creams_fire_events.csv`, `creams_bulletin.json` |
@@ -332,7 +332,8 @@ py_envs/bin/python ingestion/run_daily.py --only aqews
   - **Quirk:** if the bulletin is late at 16:20, the step is marked failed until the 18:10 run (see §8).
 - **AQEWS** (`ingestion/aqews.py`):
   - **10-day page:** two requests. The Chart.js datasets on the 10-day page are evaluated with `py_mini_racer`.
-  - **Home page:** gives the bulletin and source apportionment.
+  - **Home page:** gives the bulletin and both source apportionments. DSS comes from the pie legend; RTSA Delhi from the inline `var rtData = [...]` JSON the page draws its pie from (one entry per date, usually the last 6 days; a date tab ending in "*" is a day in progress).
+  - **Source apportionment history:** `aqews_source_apportionment.json` and `aqews_rtsa.json` hold only the latest run, so each run also merges its days into `aqews_dss_archive.json` and `aqews_rtsa_archive.json`, keyed by date. A re-fetch of a day replaces it (a partial RTSA day fills in), but a complete day is never replaced by a partial one. Days are only kept from when this started (Dec 2026); AQEWS does not offer older ones.
   - **Since about 7 Nov 2026 the home page shows day cards** (`#ewsBulletin`) instead of written text. The card parser runs first and the old text parser is the fallback.
   - **If neither finds a forecast, the step fails loudly.** Before this fix, it kept serving the 6 Nov files without any warning.
 - **Weather:** Open-Meteo hourly forecast for central Delhi (28.6448 N, 77.2167 E), with no API key.
@@ -360,7 +361,9 @@ All files are in `data/`, which is **not in git**. The server's copy is the only
 | `AQEWS_AQI_forecast.csv`, `AQEWS_PM25_forecast.csv`, `AQEWS_PM10_forecast.csv` | aqews | Forecast page, KPIs, summary, outage check |
 | `ventilation_index_forecast.csv`, `AQI_forecast_category.csv` | aqews | KPIs, Weather day cards, summary |
 | `aqews_bulletin.json`, `aqews_bulletin_days.csv` | aqews | Bulletin dialog |
-| `aqews_source_apportionment.json` | aqews | Pollutants (DSS panel) |
+| `aqews_source_apportionment.json` | aqews | AQEWS page (DSS pop-up) |
+| `aqews_rtsa.json`, `aqews_rtsa_archive.json` | aqews | AQEWS page (RTSA pop-up) |
+| `aqews_dss_archive.json` | aqews | Not shown yet; day-by-day DSS history for analysis |
 | `meteo_api_hourly.csv` | weather | Weather page, weather card, KPIs, summary |
 | `imd_bulletin_today.pdf` | imd | IMD bulletin page |
 | `creams_fires.csv`, `creams_fire_events.csv`, `creams_bulletin.json` | creams | Fires page, KPIs, summary |

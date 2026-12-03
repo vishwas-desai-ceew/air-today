@@ -31,6 +31,7 @@ SOURCES = {
     "mohfw_air_advisory": ("MoHFW / NCDC, Health Advisory on Air Pollution (NPCCHH), 1 Nov 2025",
                            "https://ncdc.mohfw.gov.in/uploads/pdf/air2.pdf"),
     "aqews_dss": ("IITM AQEWS, source apportionment (DSS)", "https://ews.tropmet.res.in/"),
+    "aqews_rtsa": ("IITM AQEWS, real-time source apportionment (RTSA - Delhi)", "https://ews.tropmet.res.in/"),
     "cpcb_naaqs": ("CPCB, National Ambient Air Quality Standards (Gazette of India, 18 November 2009)",
                    "https://cpcb.gov.in/uploads/National_Ambient_Air_Quality_Standards.pdf"),
     # GRAP (CAQM). Orders are listed on the GRAP Orders page; the schedule PDF

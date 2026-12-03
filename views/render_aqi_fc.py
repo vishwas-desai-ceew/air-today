@@ -134,6 +134,8 @@ def render_aqi_fc(isMobile=False, compact=False):
     df = df_aqi.dropna(subset=["AQI_overall"]).sort_values("date")
 
     with st.container(border=True, key="fc-chart-card"):
+        # AQI categories legend: top left of the card, opens the CPCB table
+        render_aqi_categories_button()
         # Day cards sit inside the chart card, between the title and the plot
         st.markdown(
             f"<div class='chart-title'>Daily AQI forecast, {df['date'].min():%d %b} – {df['date'].max():%d %b %Y}</div>"
@@ -147,7 +149,7 @@ def render_aqi_fc(isMobile=False, compact=False):
         source_line("iitm_aqews", "cpcb_aqi", note="forecast AQI from AQEWS; category bands from CPCB Table 3.2")
 
 
-@st.dialog("What the AQI categories mean (CPCB)", width="large")
+@st.dialog("AQI categories (CPCB)", width="large")
 def aqi_categories_dialog():
     st.markdown(
         "<table class='band-table'><tr><th>Category</th><th>AQI</th><th>Possible health impact</th></tr>"
@@ -160,6 +162,8 @@ def aqi_categories_dialog():
 
 
 def render_aqi_categories_button():
-    """Opens the CPCB category table; sits beside the AQEWS bulletin button."""
-    if st.button("What the AQI categories mean", key="open_aqi_categories", icon=":material/health_and_safety:"):
+    """Legend button at the top left of the Daily AQI forecast card; opens the
+    CPCB category table with each band's possible health impact."""
+    if st.button("AQI categories", key="open_aqi_categories", icon=":material/info:", type="tertiary",
+                 help="What each AQI category means for health (CPCB)"):
         aqi_categories_dialog()

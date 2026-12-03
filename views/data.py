@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from config.settings import (
-    AQEWS_AQI_CSV, AQEWS_CATEGORY_CSV, AQEWS_SOURCES_JSON, AQEWS_STATIONS_JSON, ARCHIVE_TEMP, CPCB_AQI_CSV, CREAMS_BULLETIN_JSON, CREAMS_FIRES_CSV, CREAMS_HEADLINE_STATES, IMD_BULLETIN_PDF, INSIGHTS_JSON,
+    AQEWS_AQI_CSV, AQEWS_CATEGORY_CSV, AQEWS_RTSA_ARCHIVE_JSON, AQEWS_RTSA_JSON, AQEWS_SOURCES_JSON, AQEWS_STATIONS_JSON, ARCHIVE_TEMP, CPCB_AQI_CSV, CREAMS_BULLETIN_JSON, CREAMS_FIRES_CSV, CREAMS_HEADLINE_STATES, IMD_BULLETIN_PDF, INSIGHTS_JSON,
     IST, METEO_HOURLY_CSV, PIPELINE_STATUS_JSON, SIGNALS_HOURLY_CSV, VENTILATION_CSV, effective_today,
 )
 from ingestion.json_store import read_json
@@ -273,6 +273,17 @@ def aqews_sources() -> dict:
     """AQEWS DSS source apportionment of Delhi's daily-mean PM2.5, saved by
     ingestion/aqews.py: date, local/non-local split and per-source shares."""
     return read_json(AQEWS_SOURCES_JSON) or {}
+
+
+@st.cache_data(ttl=600)
+def aqews_rtsa() -> dict:
+    """AQEWS RTSA - Delhi source-type shares of PM2.5, saved by ingestion/aqews.py.
+    Days: the dates on the AQEWS page, plus earlier ones kept in the archive,
+    oldest first (a day in both comes from the latest fetch)."""
+    latest = read_json(AQEWS_RTSA_JSON) or {}
+    days = dict(read_json(AQEWS_RTSA_ARCHIVE_JSON) or {})
+    days.update({d["date"]: d for d in latest.get("days") or []})
+    return {**latest, "days": [days[k] for k in sorted(days)]} if days else {}
 
 
 @st.cache_data(ttl=1800, show_spinner="Fetching live station AQI from AQEWS...")
