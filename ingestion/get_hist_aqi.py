@@ -17,6 +17,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 import sys
 sys.path.insert(0, str(PARENT_DIR))
 from config.logging_config import get_logger
+from ingestion.cpcb_common import build_cpcb_urls
 logger = get_logger(__name__)
 
 
@@ -68,7 +69,7 @@ def save_aqi_range_to_csv(start_date, end_date, csv_path):
     while current_date <= end_date:
         date_str = current_date.strftime("%Y-%m-%d")
         file_date_str = current_date.strftime("%Y_%m_%d")
-        url = f"https://cpcb.nic.in//upload/Downloads/Delhi-NCR/NCR_AQI_Bulletin_{file_date_str}.pdf"
+        url = build_cpcb_urls(file_date_str)[0]
 
         if date_str in existing_dates:
             logger.info(f"Skipping {date_str} (already in file)")
