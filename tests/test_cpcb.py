@@ -53,3 +53,59 @@ def test_upsert_replaces_a_failed_day(tmp_path):
     assert list(df["date"]) == ["2026-10-24", "2026-10-25"]
     assert list(df["aqi"]) == [191, 153]
     assert list(df.columns) == cpcb.CSV_COLUMNS
+
+
+# ------------------------------------------------- new cpcb.gov.in file API --
+def test_bulletin_urls_match_new_cpcb_site():
+    from ingestion.cpcb_common import build_cpcb_urls
+    ncr, national = build_cpcb_urls("2026_12_02")
+    # national link copied from cpcb.gov.in's AQI bulletin page
+    assert national == ("https://cpcb.gov.in/backend/api/public-files?code="
+                        "ZGFpbHlfYXFpX2J1bGxldGluL0FRSV9CdWxsZXRpbl8yMDI2MTIwMi5wZGY%3D")
+    # path returned by /backend/api/today-delhi-ncr-aqi-bulletin-report
+    assert ncr == ("https://cpcb.gov.in/backend/api/public-files?code="
+                   "ZGFpbHlfYXFpX2J1bGxldGluX2RlbGhpX25jci9OQ1JfQVFJX0J1bGxldGluXzIwMjZfMTJfMDIucGRm")
+
+
+def _fake_get(responses):
+    calls = []
+
+    def fake(url, **_):
+        calls.append(url)
+        result = next((v for k, v in responses.items() if k in url), None)
+        if isinstance(result, Exception):
+            raise result
+        return result
+    return fake, calls
+
+
+def test_fetch_prefers_new_site_ncr(monkeypatch):
+    fake, calls = _fake_get({"public-files": b"%PDF-new"})
+    monkeypatch.setattr(cpcb, "_get", fake)
+    assert cpcb.fetch_bulletin(date(2026, 12, 2)) == (b"%PDF-new", "CPCB NCR bulletin")
+    assert len(calls) == 1
+
+
+def test_fetch_falls_back_to_old_site_then_national(monkeypatch):
+    # new NCR missing (403 -> None), old site has it
+    fake, calls = _fake_get({"oldwebsite": b"%PDF-old"})
+    monkeypatch.setattr(cpcb, "_get", fake)
+    assert cpcb.fetch_bulletin(date(2026, 12, 2)) == (b"%PDF-old", "CPCB NCR bulletin")
+    assert "oldwebsite" in calls[-1] and "Delhi-NCR" in calls[-1]
+
+
+def test_dead_old_site_does_not_block_new_national(monkeypatch):
+    import requests
+    from ingestion.cpcb_common import build_cpcb_urls
+    _, national = build_cpcb_urls("2026_12_02")
+    fake, _ = _fake_get({national: b"%PDF-nat", "oldwebsite": requests.ConnectionError("gone")})
+    monkeypatch.setattr(cpcb, "_get", fake)
+    assert cpcb.fetch_bulletin(date(2026, 12, 2)) == (b"%PDF-nat", "CPCB national bulletin")
+
+
+def test_nothing_published_raises_not_found(monkeypatch):
+    import requests
+    fake, _ = _fake_get({"oldwebsite": requests.ConnectionError("gone")})
+    monkeypatch.setattr(cpcb, "_get", fake)
+    with pytest.raises(cpcb.BulletinNotFound):
+        cpcb.fetch_bulletin(date(2026, 12, 3))

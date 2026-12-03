@@ -325,7 +325,8 @@ py_envs/bin/python ingestion/run_daily.py --only aqews
 ### Notes per step
 
 - **CPCB** (`ingestion/cpcb.py`):
-  - **Where from:** the NCR bulletin (`.../Delhi-NCR/NCR_AQI_Bulletin_YYYY_MM_DD.pdf`), falling back to the national bulletin (`.../AQI_Bulletin_YYYYMMDD.pdf`).
+  - **Where from:** the NCR bulletin (`daily_aqi_bulletin_delhi_ncr/NCR_AQI_Bulletin_YYYY_MM_DD.pdf`), falling back to the national bulletin (`daily_aqi_bulletin/AQI_Bulletin_YYYYMMDD.pdf`).
+  - **New CPCB site (Dec 2026):** files come from `https://cpcb.gov.in/backend/api/public-files?code=<base64 of the path>`. A missing file returns **403**, not 404. If the new site has neither bulletin, the old paths are tried on `oldwebsite.cpcb.gov.in/upload/Downloads/`.
   - **Parsing:** pdfplumber finds the Delhi row on any page and checks the bulletin date. The fetch retries 3 times with backoff.
   - **Backfill:** fills gaps over the last 7 days.
   - **Quirk:** if the bulletin is late at 16:20, the step is marked failed until the 18:10 run (see §8).
@@ -376,7 +377,7 @@ All files are in `data/`, which is **not in git**. The server's copy is the only
 
 | Source | URL | Access | Notes |
 |---|---|---|---|
-| CPCB AQI bulletin | <https://cpcb.gov.in/upload/Downloads/Delhi-NCR/> | PDF, no key | Official daily AQI; published around 4 PM IST |
+| CPCB AQI bulletin | <https://cpcb.gov.in/aqi-bulletin> (files via `https://cpcb.gov.in/backend/api/public-files`) | PDF, no key | Official daily AQI; published around 4 PM IST. Old paths mirrored at `oldwebsite.cpcb.gov.in` |
 | CPCB National AQI (2014) | <https://smartnet.niua.org/sites/default/files/resources/Air%20Quality%20Index.pdf> | PDF | Bands (Table 3.2), health statements (Table 3.12) |
 | CPCB NAAQS (2009) | <https://cpcb.gov.in/uploads/National_Ambient_Air_Quality_Standards.pdf> | Scanned PDF | PM2.5 60 / 40, PM10 100 / 60 µg/m³ (24 h / annual) |
 | IITM AQEWS | <https://ews.tropmet.res.in/> | Web pages, no API | Forecast, day cards, DSS source apportionment |

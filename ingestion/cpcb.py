@@ -28,7 +28,7 @@ PARENT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PARENT_DIR))
 from config.settings import CPCB_AQI_CSV, HTTP_HEADERS, IST, effective_today
 from config.logging_config import get_logger
-from ingestion.cpcb_common import AQI_LABELS, aqi_category, build_cpcb_urls
+from ingestion.cpcb_common import AQI_LABELS, aqi_category, build_cpcb_urls, build_legacy_cpcb_urls
 
 logger = get_logger(__name__)
 
@@ -53,12 +53,13 @@ class BulletinNotFound(Exception):
 
 # ---------------------------------------------------------------- download --
 def _get(url, attempts=3, timeout=30):
-    """GET with redirects, TLS verification and a short backoff. Returns None on 404."""
+    """GET with redirects, TLS verification and a short backoff. Returns None
+    when the file is missing: 404, or 403 from the new cpcb.gov.in file API."""
     last_error = None
     for attempt in range(attempts):
         try:
             r = requests.get(url, headers=HTTP_HEADERS, timeout=timeout, allow_redirects=True)
-            if r.status_code == 404:
+            if r.status_code in (403, 404):
                 return None
             r.raise_for_status()
             if not r.content.startswith(b"%PDF"):
@@ -72,12 +73,29 @@ def _get(url, attempts=3, timeout=30):
 
 
 def fetch_bulletin(day: date):
-    """Returns (pdf_bytes, source_label). NCR bulletin first, national as fallback."""
-    primary, fallback = build_cpcb_urls(day.strftime("%Y_%m_%d"))
-    for url, label in ((primary, "CPCB NCR bulletin"), (fallback, "CPCB national bulletin")):
-        content = _get(url)
+    """Returns (pdf_bytes, source_label). NCR bulletin first, national as
+    fallback; each is tried on the new cpcb.gov.in file API, then on the old
+    site's mirror. Errors from the mirror are logged and skipped, so a retired
+    old site can't stop the run."""
+    reqd = day.strftime("%Y_%m_%d")
+    ncr, national = build_cpcb_urls(reqd)
+    old_ncr, old_national = build_legacy_cpcb_urls(reqd)
+    candidates = (
+        (ncr, "CPCB NCR bulletin", False),
+        (old_ncr, "CPCB NCR bulletin", True),
+        (national, "CPCB national bulletin", False),
+        (old_national, "CPCB national bulletin", True),
+    )
+    for url, label, legacy in candidates:
+        try:
+            content = _get(url)
+        except requests.RequestException as e:
+            if not legacy:
+                raise
+            logger.warning("Old CPCB site failed for %s: %s", url, e)
+            continue
         if content:
-            logger.info("Fetched %s for %s", label, day)
+            logger.info("Fetched %s for %s%s", label, day, " (old site)" if legacy else "")
             return content, label
     raise BulletinNotFound(f"No CPCB bulletin published for {day}")
 
